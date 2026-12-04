@@ -255,6 +255,131 @@ def is_valid_entity(entity_text):
     return True
 
 
+
+def extract_total_experience(text):
+    import re
+
+    if not text:
+        return None
+
+    employment_headings = {
+        "experience",
+        "work experience",
+        "professional experience",
+        "relevant experience",
+        "other work experience",
+        "employment history",
+        "work history",
+        "career history",
+        "internship experience",
+        "internships",
+    }
+
+    excluded_headings = {
+        "education",
+        "educational qualifications",
+        "academic qualifications",
+        "qualifications",
+        "certifications",
+        "certificates",
+        "skills",
+        "technical skills",
+        "projects",
+        "personal projects",
+        "achievements",
+        "leadership activities",
+        "leadership and activities",
+        "references",
+        "training",
+        "interests",
+        "objective",
+        "summary",
+        "professional summary",
+    }
+
+    months = {
+        "jan": 1, "january": 1,
+        "feb": 2, "february": 2,
+        "mar": 3, "march": 3,
+        "apr": 4, "april": 4,
+        "may": 5,
+        "jun": 6, "june": 6,
+        "jul": 7, "july": 7,
+        "aug": 8, "august": 8,
+        "sep": 9, "sept": 9, "september": 9,
+        "oct": 10, "october": 10,
+        "nov": 11, "november": 11,
+        "dec": 12, "december": 12,
+    }
+
+    date_range = re.compile(
+        r"([A-Za-z]{3,9})\s+(\d{4})\s*"
+        r"[-–—]\s*"
+        r"([A-Za-z]{3,9})\s+(\d{4})",
+        re.IGNORECASE,
+    )
+
+    employment_periods = []
+    in_employment_section = False
+
+    for line in text.splitlines():
+        heading = re.sub(r"[^a-z ]", " ", line.lower())
+        heading = re.sub(r"\s+", " ", heading).strip()
+
+        if heading in excluded_headings:
+            in_employment_section = False
+            continue
+
+        if heading in employment_headings:
+            in_employment_section = True
+            continue
+
+        if not in_employment_section:
+            continue
+
+        for match in date_range.finditer(line):
+            start_month, start_year, end_month, end_year = match.groups()
+
+            start_month = months.get(start_month.lower())
+            end_month = months.get(end_month.lower())
+
+            if not start_month or not end_month:
+                continue
+
+            start = int(start_year) * 12 + start_month
+            end = int(end_year) * 12 + end_month
+
+            if end >= start:
+                employment_periods.append((start, end))
+
+    if employment_periods:
+        employment_periods.sort()
+        merged = []
+
+        for start, end in employment_periods:
+            if not merged or start > merged[-1][1] + 1:
+                merged.append([start, end])
+            else:
+                merged[-1][1] = max(merged[-1][1], end)
+
+        total_months = sum(
+            end - start + 1 for start, end in merged
+        )
+
+        return round(total_months / 12, 2)
+
+    explicit = re.search(
+        r"(?:total|overall|professional)\s+experience"
+        r"\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(years?|yrs?)",
+        text,
+        re.IGNORECASE,
+    )
+
+    if explicit:
+        return float(explicit.group(1))
+
+    return None
+
 def extract_candidate_information(text):
     doc = nlp(text)
 
@@ -306,5 +431,6 @@ def extract_candidate_information(text):
         "organizations": organizations,
         "locations": locations,
         "dates": dates,
+        "total_experience":extract_total_experience(text),
         "source_text": text
     }

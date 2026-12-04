@@ -41,3 +41,14 @@ openapi_check.txt
 
 # Local generated annotation and suggestion data
 data/processed/
+# Private Google OAuth credentials
+backend/secrets/
+
+# React frontend dependencies and build output
+frontend-react/node_modules/
+frontend-react/dist/
+
+# Temporary development files
+candidate_changes.txt
+candidate_diff.txt
+requirements_before_gliner.txt
