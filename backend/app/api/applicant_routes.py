@@ -32,6 +32,7 @@ from backend.app.services.job_matcher import match_resume_to_job
 from backend.app.services.candidate_scorer import score_candidate
 from fastapi.responses import FileResponse
 from backend.app.services.candidate_extractor import extract_total_experience
+from backend.app.services.skill_extractor import extract_skills
 
 router = APIRouter(
     prefix="/api/applicants",
@@ -211,6 +212,7 @@ async def create_application(
     extraction_status = "not_provided"
     extracted_character_count = 0
     candidate_experience = total_experience
+    skills = skills.strip() if skills and skills.strip() else None
 
     if resume and resume.filename:
         original_name = Path(resume.filename).name
@@ -246,11 +248,41 @@ async def create_application(
             file_path.write_bytes(content)
 
             extracted_data = extract_resume_text(str(file_path))
+            resume_text = extracted_data.get("text", "")
 
+            # Extract total experience if not manually provided.
             if candidate_experience is None:
                 candidate_experience = extract_total_experience(
-                    extracted_data.get("text","")
+                    resume_text
                 )
+
+            # Automatically extract skills from the uploaded resume
+            # only when the recruiter has not manually supplied skills.
+            if not skills and resume_text:
+                extracted_skill_items = extract_skills(resume_text)
+
+                extracted_skill_names = []
+                seen_skills = set()
+
+                for item in extracted_skill_items or []:
+                    if isinstance(item, dict):
+                        skill_name = item.get("skill")
+                    elif isinstance(item, str):
+                        skill_name = item
+                    else:
+                        continue
+
+                    if not skill_name:
+                        continue
+
+                    skill_name = skill_name.strip()
+
+                    if skill_name and skill_name.lower() not in seen_skills:
+                        extracted_skill_names.append(skill_name)
+                        seen_skills.add(skill_name.lower())
+
+                if extracted_skill_names:
+                    skills = ", ".join(extracted_skill_names)
 
             extracted_character_count = extracted_data.get(
                 "character_count", 0

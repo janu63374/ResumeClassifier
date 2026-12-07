@@ -1,7 +1,10 @@
 
 import re
 
-from backend.app.services.skill_extractor import extract_skills
+from backend.app.services.skill_extractor import (
+    extract_skills,
+    extract_skills_with_dictionary
+    )
 
 
 # Map common skill names and variations to one standard name.
@@ -83,7 +86,9 @@ def match_resume_to_job(resume_text, job_description):
         raise ValueError("Resume text and job description are required.")
 
     resume_skills = normalize_skills(extract_skills(resume_text))
-    job_skills = normalize_skills(extract_skills(job_description))
+    job_skills = normalize_skills(
+        extract_skills_with_dictionary(job_description)
+    )
 
     if not job_skills:
         return {

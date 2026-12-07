@@ -10,7 +10,9 @@ import {
     RefreshCw,
     Download,
     BrainCircuit,
-    Target
+    Target,
+    Eye,
+    X
 } from "lucide-react";
 
 export default function ApplicantInbox() {
@@ -32,6 +34,7 @@ export default function ApplicantInbox() {
     const [statusUpdatingId, setStatusUpdatingId] = useState(null);
     const [statusUpdateMessage, setStatusUpdateMessage] = useState("");
     const [statusUpdateError, setStatusUpdateError] = useState("");
+    const [selectedApplicant, setSelectedApplicant] = useState(null);
 
     async function loadApplicants() {
         try {
@@ -257,6 +260,161 @@ export default function ApplicantInbox() {
             minHeight: "100vh",
             color: "#1e293b"
         }}>
+            {selectedApplicant && (
+                <div
+                    onClick={() => setSelectedApplicant(null)}
+                    style={{
+                        position: "fixed",
+                        inset: 0,
+                        zIndex: 1000,
+                        background: "rgba(15, 23, 42, 0.55)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: "20px"
+                    }}
+                >
+                    <div
+                        onClick={event => event.stopPropagation()}
+                        style={{
+                            width: "100%",
+                            maxWidth: "620px",
+                            maxHeight: "85vh",
+                            overflowY: "auto",
+                            background: "white",
+                            borderRadius: "14px",
+                            padding: "25px",
+                            boxShadow: "0 20px 50px rgba(0,0,0,0.2)"
+                        }}
+                    >
+                        <div style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "flex-start",
+                            gap: "15px",
+                            marginBottom: "20px"
+                        }}>
+                            <div>
+                                <h2 style={{ margin: 0, fontSize: "22px" }}>
+                                    Candidate Details
+                                </h2>
+                                <p style={{ color: "#64748b", margin: "6px 0 0" }}>
+                                    Application #{selectedApplicant.application_id}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setSelectedApplicant(null)}
+                                aria-label="Close candidate details"
+                                style={{
+                                    border: "none",
+                                    background: "#f1f5f9",
+                                    borderRadius: "8px",
+                                    padding: "8px",
+                                    cursor: "pointer",
+                                    display: "flex"
+                                }}
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                            gap: "16px"
+                        }}>
+                            {[
+                                ["Candidate Name", selectedApplicant.candidate_name],
+                                ["Email", selectedApplicant.email],
+                                ["Job Title", selectedApplicant.job_title],
+                                ["Experience", selectedApplicant.experience == null ? "Not available" : `${selectedApplicant.experience} years`],
+                                ["Application Source", selectedApplicant.source],
+                                ["Application Status", selectedApplicant.status]
+                            ].map(([label, value]) => (
+                                <div key={label} style={{
+                                    padding: "13px",
+                                    background: "#f8fafc",
+                                    border: "1px solid #e2e8f0",
+                                    borderRadius: "9px",
+                                    minWidth: 0
+                                }}>
+                                    <div style={{
+                                        color: "#64748b",
+                                        fontSize: "12px",
+                                        marginBottom: "6px"
+                                    }}>
+                                        {label}
+                                    </div>
+                                    <div style={{
+                                        color: "#1e293b",
+                                        fontSize: "14px",
+                                        fontWeight: "600",
+                                        overflowWrap: "anywhere"
+                                    }}>
+                                        {value || "Not available"}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div style={{ marginTop: "22px" }}>
+                            <h3 style={{ margin: "0 0 10px", fontSize: "16px" }}>
+                                Extracted Skills
+                            </h3>
+                            {selectedApplicant.skills && String(selectedApplicant.skills).trim() ? (
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                                    {String(selectedApplicant.skills)
+                                        .split(",")
+                                        .map(skill => skill.trim())
+                                        .filter(Boolean)
+                                        .map((skill, index) => (
+                                            <span key={`${skill}-${index}`} style={{
+                                                padding: "7px 10px",
+                                                borderRadius: "7px",
+                                                background: "#eef2ff",
+                                                color: "#4338ca",
+                                                fontSize: "12px",
+                                                fontWeight: "600"
+                                            }}>
+                                                {skill}
+                                            </span>
+                                        ))}
+                                </div>
+                            ) : (
+                                <p style={{ color: "#64748b", fontSize: "13px" }}>
+                                    No extracted skills available.
+                                </p>
+                            )}
+                        </div>
+
+                        <div style={{
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            marginTop: "25px"
+                        }}>
+                            <button
+                                onClick={() => downloadResume(selectedApplicant.application_id)}
+                                disabled={!selectedApplicant.resume_path}
+                                style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "7px",
+                                    padding: "10px 14px",
+                                    border: "1px solid #2563eb",
+                                    borderRadius: "8px",
+                                    background: selectedApplicant.resume_path ? "#eff6ff" : "#f1f5f9",
+                                    color: selectedApplicant.resume_path ? "#1d4ed8" : "#94a3b8",
+                                    cursor: selectedApplicant.resume_path ? "pointer" : "not-allowed",
+                                    fontWeight: "600"
+                                }}
+                            >
+                                <Download size={16} />
+                                Download Resume
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
             <div style={{
                 display: "flex",
                 justifyContent: "space-between",
@@ -787,7 +945,27 @@ export default function ApplicantInbox() {
                                             borderBottom: "1px solid #e5e7eb"
                                         }}>
                                             <td style={{ padding: "15px", fontWeight: "600" }}>
-                                                {a.candidate_name}
+                                                <div>{a.candidate_name}</div>
+                                                <button
+                                                    onClick={() => setSelectedApplicant(a)}
+                                                    style={{
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                        gap: "5px",
+                                                        marginTop: "7px",
+                                                        padding: "6px 9px",
+                                                        border: "1px solid #c7d2fe",
+                                                        borderRadius: "6px",
+                                                        background: "#eef2ff",
+                                                        color: "#4338ca",
+                                                        cursor: "pointer",
+                                                        fontSize: "12px",
+                                                        fontWeight: "600"
+                                                    }}
+                                                >
+                                                    <Eye size={14} />
+                                                    View Details
+                                                </button>
                                             </td>
 
                                             <td style={{ padding: "15px", color: "#64748b" }}>
