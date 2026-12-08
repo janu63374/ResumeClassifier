@@ -35,6 +35,10 @@ export default function ApplicantInbox() {
     const [statusUpdateMessage, setStatusUpdateMessage] = useState("");
     const [statusUpdateError, setStatusUpdateError] = useState("");
     const [selectedApplicant, setSelectedApplicant] = useState(null);
+    const [analysisLoading, setAnalysisLoading] = useState(false);
+    const [analysisError, setAnalysisError] = useState("");
+    const [analysisResult, setAnalysisResult] = useState(null);
+
 
     async function loadApplicants() {
         try {
@@ -154,6 +158,55 @@ export default function ApplicantInbox() {
                     ? "Resume is not available for this application."
                     : "Unable to download resume."
             );
+        }
+    }
+
+
+    async function runCandidateAnalysis(analysisType) {
+        if (!selectedApplicant?.application_id) return;
+
+        const endpoints = {
+            skillGraph: {
+                path: "skill-graph",
+                title: "Skill Graph",
+                resultKey: "skill_graph"
+            },
+            careerTimeline: {
+                path: "career-timeline",
+                title: "Career Timeline",
+                resultKey: "career_timeline"
+            },
+            roleRecommendations: {
+                path: "recommend-roles",
+                title: "Role Recommendations",
+                resultKey: "role_recommendations"
+            }
+        };
+
+        const config = endpoints[analysisType];
+        if (!config) return;
+
+        try {
+            setAnalysisLoading(true);
+            setAnalysisError("");
+            setAnalysisResult(null);
+
+            const response = await api.post(
+                `/api/applicants/${selectedApplicant.application_id}/${config.path}`
+            );
+
+            setAnalysisResult({
+                applicationId: selectedApplicant.application_id,
+                title: config.title,
+                data: response.data[config.resultKey] ?? response.data
+            });
+        } catch (err) {
+            setAnalysisError(
+                err.response?.data?.detail ||
+                `Unable to generate ${config.title.toLowerCase()}.`
+            );
+        } finally {
+            setAnalysisLoading(false);
         }
     }
 
@@ -384,6 +437,322 @@ export default function ApplicantInbox() {
                                 <p style={{ color: "#64748b", fontSize: "13px" }}>
                                     No extracted skills available.
                                 </p>
+                            )}
+                        </div>
+
+                        <div style={{
+                            marginTop: "22px",
+                            padding: "16px",
+                            border: "1px solid #e2e8f0",
+                            borderRadius: "10px",
+                            background: "#f8fafc"
+                        }}>
+                            <h3 style={{ margin: "0 0 12px", fontSize: "16px" }}>
+                                AI Career Analysis
+                            </h3>
+
+                            <div style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                gap: "9px"
+                            }}>
+                                {[
+                                    ["skillGraph", "Skill Graph"],
+                                    ["careerTimeline", "Career Timeline"],
+                                    ["roleRecommendations", "Recommend Roles"]
+                                ].map(([type, label]) => (
+                                    <button
+                                        key={type}
+                                        onClick={() => runCandidateAnalysis(type)}
+                                        disabled={!selectedApplicant.resume_path || analysisLoading}
+                                        style={{
+                                            padding: "9px 12px",
+                                            border: "1px solid #c7d2fe",
+                                            borderRadius: "7px",
+                                            background: (!selectedApplicant.resume_path || analysisLoading) ? "#f1f5f9" : "#eef2ff",
+                                            color: (!selectedApplicant.resume_path || analysisLoading) ? "#94a3b8" : "#4338ca",
+                                            cursor: (!selectedApplicant.resume_path || analysisLoading) ? "not-allowed" : "pointer",
+                                            fontWeight: "600",
+                                            fontSize: "12px"
+                                        }}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {!selectedApplicant.resume_path && (
+                                <p style={{ color: "#b45309", fontSize: "13px", marginBottom: 0 }}>
+                                    A resume is required to run career analysis.
+                                </p>
+                            )}
+
+                            {analysisLoading && (
+                                <p style={{ color: "#475569", fontSize: "13px", marginBottom: 0 }}>
+                                    Analyzing resume...
+                                </p>
+                            )}
+
+                            {analysisError && (
+                                <p style={{ color: "#b91c1c", fontSize: "13px" }}>
+                                    {analysisError}
+                                </p>
+                            )}
+
+                            {analysisResult?.applicationId === selectedApplicant.application_id && (
+                                <div style={{ marginTop: "18px" }}>
+                                    {analysisResult.title === "Skill Graph" && (
+                                        <div>
+                                            <h4 style={{ margin: "0 0 12px", fontSize: "15px", color: "#0f172a" }}>
+                                                Skill Relationship Overview
+                                            </h4>
+
+                                            <div style={{
+                                                display: "grid",
+                                                gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+                                                gap: "10px",
+                                                marginBottom: "16px"
+                                            }}>
+                                                <div style={{ background: "white", padding: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                                                    <div style={{ color: "#64748b", fontSize: "11px" }}>Identified Skills</div>
+                                                    <strong style={{ fontSize: "22px", color: "#4338ca" }}>
+                                                        {analysisResult.data.total_skills ?? analysisResult.data.nodes?.length ?? 0}
+                                                    </strong>
+                                                </div>
+                                                <div style={{ background: "white", padding: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                                                    <div style={{ color: "#64748b", fontSize: "11px" }}>Relationships</div>
+                                                    <strong style={{ fontSize: "22px", color: "#0f766e" }}>
+                                                        {analysisResult.data.total_relationships ?? analysisResult.data.edges?.length ?? 0}
+                                                    </strong>
+                                                </div>
+                                            </div>
+
+                                            <h5 style={{ margin: "0 0 9px", color: "#334155" }}>Detected Skills</h5>
+                                            <div style={{ display: "flex", flexWrap: "wrap", gap: "7px" }}>
+                                                {(analysisResult.data.nodes || []).map((node, index) => (
+                                                    <span key={`${node.skill}-${index}`} style={{
+                                                        display: "inline-flex",
+                                                        alignItems: "center",
+                                                        gap: "7px",
+                                                        padding: "7px 10px",
+                                                        background: node.connections > 0 ? "#eef2ff" : "white",
+                                                        border: "1px solid #c7d2fe",
+                                                        borderRadius: "7px",
+                                                        color: "#3730a3",
+                                                        fontSize: "12px",
+                                                        fontWeight: "600"
+                                                    }}>
+                                                        {node.skill}
+                                                        <span style={{
+                                                            minWidth: "19px",
+                                                            textAlign: "center",
+                                                            padding: "2px 5px",
+                                                            borderRadius: "10px",
+                                                            background: "#dbeafe",
+                                                            color: "#1e40af",
+                                                            fontSize: "10px"
+                                                        }}>
+                                                            {node.connections ?? 0}
+                                                        </span>
+                                                    </span>
+                                                ))}
+                                            </div>
+
+                                            <h5 style={{ margin: "17px 0 9px", color: "#334155" }}>Related Skills</h5>
+                                            {(analysisResult.data.edges || []).length > 0 ? (
+                                                <div style={{ display: "grid", gap: "8px" }}>
+                                                    {analysisResult.data.edges.map((edge, index) => (
+                                                        <div key={`${edge.source}-${edge.target}-${index}`} style={{
+                                                            display: "flex",
+                                                            alignItems: "center",
+                                                            flexWrap: "wrap",
+                                                            gap: "8px",
+                                                            padding: "10px",
+                                                            background: "white",
+                                                            border: "1px solid #e2e8f0",
+                                                            borderRadius: "8px",
+                                                            fontSize: "12px"
+                                                        }}>
+                                                            <strong style={{ color: "#4338ca" }}>{edge.source}</strong>
+                                                            <span style={{ color: "#94a3b8" }}>?</span>
+                                                            <strong style={{ color: "#0f766e" }}>{edge.target}</strong>
+                                                            <span style={{ marginLeft: "auto", color: "#64748b" }}>{edge.relationship}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <p style={{ color: "#64748b", fontSize: "13px" }}>No skill relationships were identified.</p>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {analysisResult.title === "Career Timeline" && (
+                                        <div>
+                                            <h4 style={{ margin: "0 0 14px", fontSize: "15px", color: "#0f172a" }}>
+                                                Professional Experience
+                                            </h4>
+                                            <div style={{
+                                                display: "flex",
+                                                alignItems: "center",
+                                                gap: "10px",
+                                                marginBottom: "15px"
+                                            }}>
+                                                <strong style={{ fontSize: "24px", color: "#4338ca" }}>
+                                                    {analysisResult.data.total_positions ?? analysisResult.data.timeline?.length ?? 0}
+                                                </strong>
+                                                <span style={{ color: "#64748b", fontSize: "12px" }}>positions identified</span>
+                                            </div>
+
+                                            {(analysisResult.data.timeline || []).length > 0 ? (
+                                                <div style={{
+                                                    display: "grid",
+                                                    gap: "12px",
+                                                    borderLeft: "2px solid #c7d2fe",
+                                                    marginLeft: "7px",
+                                                    paddingLeft: "17px"
+                                                }}>
+                                                    {analysisResult.data.timeline.map((item, index) => (
+                                                        <div key={`${item.job_title}-${item.start_date}-${index}`} style={{
+                                                            position: "relative",
+                                                            background: "white",
+                                                            border: "1px solid #e2e8f0",
+                                                            borderRadius: "9px",
+                                                            padding: "13px"
+                                                        }}>
+                                                            <span style={{
+                                                                position: "absolute",
+                                                                left: "-24px",
+                                                                top: "17px",
+                                                                width: "11px",
+                                                                height: "11px",
+                                                                borderRadius: "50%",
+                                                                background: "#4f46e5",
+                                                                border: "2px solid white"
+                                                            }} />
+                                                            <div style={{ color: "#4338ca", fontSize: "11px", fontWeight: "700", marginBottom: "5px" }}>
+                                                                {item.date_range || `${item.start_date || "Date unavailable"} - ${item.end_date || "Present"}`}
+                                                            </div>
+                                                            <div style={{ color: "#0f172a", fontSize: "14px", fontWeight: "700" }}>
+                                                                {item.job_title || "Position not specified"}
+                                                            </div>
+                                                            <div style={{ color: "#475569", fontSize: "12px", marginTop: "4px" }}>
+                                                                {item.organization || "Organization not specified"}
+                                                            </div>
+                                                            {item.evidence && (
+                                                                <div style={{
+                                                                    marginTop: "9px",
+                                                                    padding: "8px",
+                                                                    background: "#f8fafc",
+                                                                    borderRadius: "6px",
+                                                                    color: "#64748b",
+                                                                    fontSize: "11px"
+                                                                }}>
+                                                                    Resume evidence: {item.evidence}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <p style={{ color: "#64748b", fontSize: "13px" }}>No employment timeline entries were identified.</p>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {analysisResult.title === "Role Recommendations" && (
+                                        <div>
+                                            <h4 style={{ margin: "0 0 12px", fontSize: "15px", color: "#0f172a" }}>
+                                                Recommended Career Roles
+                                            </h4>
+                                            <p style={{ color: "#64748b", fontSize: "12px", margin: "0 0 13px" }}>
+                                                Roles are ranked by overlap between extracted resume skills and role requirements.
+                                            </p>
+
+                                            {(analysisResult.data.recommendations || []).map((role, index) => {
+                                                const score = Math.min(100, Math.max(0, Number(role.match_score) || 0));
+                                                return (
+                                                    <div key={`${role.job_role}-${index}`} style={{
+                                                        background: "white",
+                                                        border: "1px solid #e2e8f0",
+                                                        borderRadius: "9px",
+                                                        padding: "13px",
+                                                        marginBottom: "10px"
+                                                    }}>
+                                                        <div style={{
+                                                            display: "flex",
+                                                            justifyContent: "space-between",
+                                                            alignItems: "center",
+                                                            gap: "10px",
+                                                            marginBottom: "9px"
+                                                        }}>
+                                                            <div style={{ display: "flex", alignItems: "center", gap: "9px" }}>
+                                                                <span style={{
+                                                                    width: "25px",
+                                                                    height: "25px",
+                                                                    display: "inline-flex",
+                                                                    alignItems: "center",
+                                                                    justifyContent: "center",
+                                                                    borderRadius: "7px",
+                                                                    background: "#eef2ff",
+                                                                    color: "#4338ca",
+                                                                    fontWeight: "700",
+                                                                    fontSize: "12px"
+                                                                }}>
+                                                                    {index + 1}
+                                                                </span>
+                                                                <strong style={{ color: "#0f172a", fontSize: "13px" }}>
+                                                                    {role.job_role}
+                                                                </strong>
+                                                            </div>
+                                                            <strong style={{ color: "#4338ca", fontSize: "17px" }}>
+                                                                {score.toFixed(2).replace(/\.00$/, "")}%
+                                                            </strong>
+                                                        </div>
+
+                                                        <div style={{
+                                                            height: "8px",
+                                                            background: "#e2e8f0",
+                                                            borderRadius: "10px",
+                                                            overflow: "hidden"
+                                                        }}>
+                                                            <div style={{
+                                                                width: `${score}%`,
+                                                                height: "100%",
+                                                                background: "#4f46e5",
+                                                                borderRadius: "10px"
+                                                            }} />
+                                                        </div>
+
+                                                        <div style={{ color: "#64748b", fontSize: "11px", marginTop: "7px" }}>
+                                                            {role.total_matched_skills ?? role.matched_skills?.length ?? 0} of {role.total_role_skills ?? "?"} role skills matched
+                                                        </div>
+
+                                                        {(role.matched_skills || []).length > 0 && (
+                                                            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "9px" }}>
+                                                                {role.matched_skills.map((skill, skillIndex) => (
+                                                                    <span key={`${skill}-${skillIndex}`} style={{
+                                                                        padding: "5px 8px",
+                                                                        borderRadius: "6px",
+                                                                        background: "#ecfdf5",
+                                                                        color: "#047857",
+                                                                        fontSize: "11px",
+                                                                        fontWeight: "600"
+                                                                    }}>
+                                                                        {skill}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+
+                                            {!(analysisResult.data.recommendations || []).length && (
+                                                <p style={{ color: "#64748b", fontSize: "13px" }}>No role recommendations are available.</p>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
                             )}
                         </div>
 
@@ -691,6 +1060,15 @@ export default function ApplicantInbox() {
                                                             ? `${candidate.candidate_score}%`
                                                             : "Not scored"}
                                                     </strong>
+                                                {candidate.score_breakdown && (
+                                                    <div style={{
+                                                        color: "#64748b",
+                                                        fontSize: "11px",
+                                                        marginTop: "5px"
+                                                    }}>
+                                                        {candidate.score_breakdown.matched_skill_count}/{candidate.score_breakdown.total_job_skills} required skills matched
+                                                    </div>
+                                                )}
                                                 </td>
                                                 <td style={{
                                                     padding: "13px",
@@ -698,8 +1076,37 @@ export default function ApplicantInbox() {
                                                     fontSize: "13px"
                                                 }}>
                                                     {candidate.matched_skills.length
-                                                        ? candidate.matched_skills.map(s => s.skill).join(", ")
-                                                        : "-"}
+                                                ? candidate.matched_skills.map(skill => (
+<div key={skill.skill} style={{ marginBottom: "5px" }}>
+    <strong>{skill.skill}</strong>
+    <details style={{ marginTop: "2px" }}>
+        <summary style={{
+            color: "#475569",
+            fontSize: "11px",
+            cursor: "pointer"
+        }}>
+            View Evidence
+        </summary>
+        <div style={{
+            color: "#64748b",
+            fontSize: "11px",
+            marginTop: "4px",
+            whiteSpace: "normal"
+        }}>
+            {skill.resume_evidence || "Evidence unavailable"}
+        </div>
+        <div style={{ color: "#64748b", fontSize: "10px" }}>
+            {skill.evidence_confidence === "ai_extracted"
+                ? "AI extraction"
+                : skill.evidence_confidence === "explicit_match"
+                    ? "Dictionary match"
+                    : "Evidence source unavailable"}
+        </div>
+    </details>
+</div>
+
+                                                ))
+                                                : "-"}
                                                 </td>
                                                 <td style={{
                                                     padding: "13px",

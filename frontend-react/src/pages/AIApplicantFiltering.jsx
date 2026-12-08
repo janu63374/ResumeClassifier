@@ -417,6 +417,15 @@ export default function AIApplicantFiltering() {
                                                             ? `${candidate.candidate_score}%`
                                                             : "Not scored"}
                                                     </strong>
+                                                    {candidate.score_breakdown && (
+                                                        <div style={{
+                                                            color: "#64748b",
+                                                            fontSize: "11px",
+                                                            marginTop: "5px"
+                                                        }}>
+                                                            {candidate.score_breakdown.matched_skill_count}/{candidate.score_breakdown.total_job_skills} required skills matched
+                                                        </div>
+                                                    )}
                                                 </td>
 
                                                 <td style={{
@@ -425,10 +434,37 @@ export default function AIApplicantFiltering() {
                                                     fontSize: "13px"
                                                 }}>
                                                     {candidate.matched_skills?.length
-                                                        ? candidate.matched_skills
-                                                            .map(skill => skill.skill)
-                                                            .join(", ")
-                                                        : "-"}
+                ? candidate.matched_skills.map(skill => (
+<div key={skill.skill} style={{ marginBottom: "5px" }}>
+    <strong>{skill.skill}</strong>
+    <details style={{ marginTop: "2px" }}>
+        <summary style={{
+            color: "#475569",
+            fontSize: "11px",
+            cursor: "pointer"
+        }}>
+            View Evidence
+        </summary>
+        <div style={{
+            color: "#64748b",
+            fontSize: "11px",
+            marginTop: "4px",
+            whiteSpace: "normal"
+        }}>
+            {skill.resume_evidence || "Evidence unavailable"}
+        </div>
+        <div style={{ color: "#64748b", fontSize: "10px" }}>
+            {skill.evidence_confidence === "ai_extracted"
+                ? "AI extraction"
+                : skill.evidence_confidence === "explicit_match"
+                    ? "Dictionary match"
+                    : "Evidence source unavailable"}
+        </div>
+    </details>
+</div>
+
+                ))
+                : "-"}
                                                 </td>
 
                                                 <td style={{

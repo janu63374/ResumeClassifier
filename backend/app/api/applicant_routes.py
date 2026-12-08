@@ -1,4 +1,4 @@
-import hashlib
+﻿import hashlib
 import re
 from difflib import SequenceMatcher
 from datetime import datetime, timezone
@@ -696,6 +696,143 @@ def download_application_resume(
         media_type="application/octet-stream"
     )
 
+
+
+def _load_workspace_resume_for_phase3(
+    application_id: int,
+    db: Session,
+    recruiter
+):
+    application = db.query(Application).filter(
+        Application.id == application_id,
+        Application.workspace_id == recruiter.workspace_id
+    ).first()
+
+    if not application or not application.resume_path:
+        raise HTTPException(
+            status_code=404,
+            detail="Application or resume not found."
+        )
+
+    workspace_dir = (
+        UPLOAD_DIR / f"workspace_{recruiter.workspace_id}"
+    ).resolve()
+
+    resume_file = (UPLOAD_DIR / application.resume_path).resolve()
+
+    try:
+        resume_file.relative_to(workspace_dir)
+    except ValueError:
+        raise HTTPException(
+            status_code=403,
+            detail="Resume is outside the recruiter's workspace."
+        )
+
+    if not resume_file.exists() or not resume_file.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Resume file not found."
+        )
+
+    resume_data = extract_resume_text(str(resume_file))
+    resume_text = resume_data.get("text", "")
+
+    if not resume_text.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="No readable text was extracted from this resume."
+        )
+
+    return resume_file.name, resume_text
+
+
+@router.post("/{application_id}/skill-graph")
+def applicant_skill_graph(
+    application_id: int,
+    db: Session = Depends(get_db),
+    recruiter=Depends(get_current_recruiter)
+):
+    from backend.app.services.skill_graph import generate_skill_graph
+
+    try:
+        filename, resume_text = _load_workspace_resume_for_phase3(
+            application_id, db, recruiter
+        )
+        result = generate_skill_graph(resume_text)
+        return {
+            "application_id": application_id,
+            "filename": filename,
+            "skill_graph": result
+        }
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Skill graph generation failed: {str(error)}"
+        )
+
+
+@router.post("/{application_id}/career-timeline")
+def applicant_career_timeline(
+    application_id: int,
+    db: Session = Depends(get_db),
+    recruiter=Depends(get_current_recruiter)
+):
+    from backend.app.services.career_timeline import extract_career_timeline
+
+    try:
+        filename, resume_text = _load_workspace_resume_for_phase3(
+            application_id, db, recruiter
+        )
+        result = extract_career_timeline(resume_text)
+        return {
+            "application_id": application_id,
+            "filename": filename,
+            "career_timeline": result
+        }
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Career timeline analysis failed: {str(error)}"
+        )
+
+
+@router.post("/{application_id}/recommend-roles")
+def applicant_recommended_roles(
+    application_id: int,
+    db: Session = Depends(get_db),
+    recruiter=Depends(get_current_recruiter)
+):
+    from backend.app.services.role_recommender import recommend_job_roles
+
+    try:
+        filename, resume_text = _load_workspace_resume_for_phase3(
+            application_id, db, recruiter
+        )
+        result = recommend_job_roles(resume_text)
+        return {
+            "application_id": application_id,
+            "filename": filename,
+            "role_recommendations": result
+        }
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Job-role recommendation failed: {str(error)}"
+        )
+
+
 @router.get("/intelligent-filter/{vacancy_id}")
 def intelligent_filter_applicants(
     vacancy_id: int,
@@ -773,6 +910,8 @@ def intelligent_filter_applicants(
             result["candidate_score"] = score_result["candidate_score"]
             result["matched_skills"] = score_result["matching_skills"]
             result["missing_skills"] = score_result["missing_skills"]
+            result["score_breakdown"] = score_result["score_breakdown"]
+            result["scoring_explanation"] = score_result["explanation"]
 
             if score_result["score_status"] != "Scored":
                 result["reason"] = "Required skills could not be identified."
@@ -888,3 +1027,4 @@ def update_application_status(
         "previous_status": old_status,
         "status": application.status
     }
+
