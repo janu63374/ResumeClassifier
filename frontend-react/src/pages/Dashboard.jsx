@@ -182,6 +182,50 @@ export default function Dashboard() {
                     </p>
                 )}
 
+                <section className="pipeline-section">
+                    <div className="pipeline-heading">
+                        <div>
+                            <h3>Recruitment Pipeline</h3>
+                            <p>Application distribution across recruitment stages</p>
+                        </div>
+                        <span>
+                            {stats?.total_applications ?? 0} Applications
+                        </span>
+                    </div>
+
+                    {!stats ? (
+                        <p>Loading recruitment pipeline...</p>
+                    ) : (
+                        <div className="pipeline-list">
+                            {(stats.application_pipeline || []).map((item) => {
+                                const percentage = stats.total_applications
+                                    ? Math.round(
+                                        item.count / stats.total_applications * 100
+                                    )
+                                    : 0;
+
+                                return (
+                                    <div className="pipeline-row" key={item.status}>
+                                        <div className="pipeline-label">
+                                            <strong>{formatLabel(item.status)}</strong>
+                                            <span>{item.count}</span>
+                                        </div>
+
+                                        <div className="pipeline-track">
+                                            <div
+                                                className="pipeline-fill"
+                                                style={{ width: `${percentage}%` }}
+                                            />
+                                        </div>
+
+                                        <small>{percentage}%</small>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </section>
+
                 <section className="dashboard-content">
 
                     {/* Recent Applications */}

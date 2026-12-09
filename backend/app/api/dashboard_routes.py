@@ -54,6 +54,37 @@ def get_dashboard_stats(
         ~screened_application
     ).count()
 
+    # Recruitment pipeline counts
+    pipeline_statuses = [
+        "received",
+        "shortlisted",
+        "interview",
+        "rejected",
+        "hired"
+    ]
+
+    pipeline_records = db.query(
+        func.lower(Application.status),
+        func.count(Application.id)
+    ).filter(
+        Application.workspace_id == workspace_id
+    ).group_by(
+        func.lower(Application.status)
+    ).all()
+
+    pipeline_counts = {
+        status: count
+        for status, count in pipeline_records
+    }
+
+    application_pipeline = [
+        {
+            "status": status,
+            "count": pipeline_counts.get(status, 0)
+        }
+        for status in pipeline_statuses
+    ]
+
     # Latest five applications
     recent_records = db.query(
         Application,
@@ -109,6 +140,7 @@ def get_dashboard_stats(
         "active_vacancies": active_vacancies,
         "shortlisted_candidates": shortlisted_candidates,
         "pending_reviews": pending_reviews,
+        "application_pipeline": application_pipeline,
         "recent_applications": recent_applications,
         "recent_activity": recent_activity
     }

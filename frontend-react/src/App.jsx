@@ -1,5 +1,4 @@
-
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+﻿import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AuthPage from "./pages/AuthPage";
 import Dashboard from "./pages/Dashboard";
@@ -9,6 +8,7 @@ import DuplicateDetection from "./pages/DuplicateDetection";
 import PortalIntegrations from "./pages/PortalIntegrations";
 import CareerPage from "./pages/CareerPage";
 import AIApplicantFiltering from "./pages/AIApplicantFiltering";
+import RecruiterLayout from "./components/RecruiterLayout";
 
 function ProtectedRoute({ children }) {
     const { recruiter, loading } = useAuth();
@@ -27,62 +27,23 @@ function App() {
 
                     <Route
                         path="/careers/:workspaceId"
-                        element={<CareerPage/>}    
+                        element={<CareerPage />}
                     />
 
                     <Route
-                        path="/dashboard"
                         element={
                             <ProtectedRoute>
-                                <Dashboard />
+                                <RecruiterLayout />
                             </ProtectedRoute>
                         }
-                    />
-
-                    <Route
-                        path="/vacancies"
-                        element={
-                            <ProtectedRoute>
-                                <Vacancies />
-                            </ProtectedRoute>
-                        }
-                    />
-
-                    <Route
-                        path="/applicants"
-                        element={
-                            <ProtectedRoute>
-                                <ApplicantInbox />
-                            </ProtectedRoute>
-                        }
-                    />
-
-                    <Route
-                        path="/ai-filtering"
-                        element={
-                            <ProtectedRoute>
-                                <AIApplicantFiltering/>
-                            </ProtectedRoute>
-                        }                    
-                    />
-
-                    <Route
-                        path="/duplicate-detection"
-                        element={
-                            <ProtectedRoute>
-                                <DuplicateDetection />
-                            </ProtectedRoute>
-                        }
-                    />
-
-                    <Route
-                        path="/portal-integrations"
-                        element={
-                            <ProtectedRoute>
-                                <PortalIntegrations/>
-                            </ProtectedRoute>
-                        }
-                    />
+                    >
+                        <Route path="/dashboard" element={<Dashboard />} />
+                        <Route path="/vacancies" element={<Vacancies />} />
+                        <Route path="/applicants" element={<ApplicantInbox />} />
+                        <Route path="/ai-filtering" element={<AIApplicantFiltering />} />
+                        <Route path="/duplicate-detection" element={<DuplicateDetection />} />
+                        <Route path="/portal-integrations" element={<PortalIntegrations />} />
+                    </Route>
 
                     <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Routes>
