@@ -2,7 +2,6 @@
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 
-from backend.app.api.resume_routes import router as resume_router
 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -44,7 +43,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(resume_router)
 
 app.include_router(auth_router)
 

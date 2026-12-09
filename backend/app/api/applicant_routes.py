@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import re
 from difflib import SequenceMatcher
 from datetime import datetime, timezone
@@ -104,15 +104,29 @@ def compare_candidates(candidate, existing_candidate):
                 f"Similar candidate names ({name_similarity:.0%})"
             )
 
-    candidate_resume = (
-        PROJECT_ROOT / "data" / "uploads" / candidate.resume_path
-        if candidate.resume_path else None
-    )
+    candidate_resume = None
+    existing_resume = None
 
-    existing_resume = (
-        PROJECT_ROOT / "data" / "uploads" / existing_candidate.resume_path
-        if existing_candidate.resume_path else None
-    )
+    if candidate.workspace_id == existing_candidate.workspace_id:
+        workspace_dir = (
+            UPLOAD_DIR / f"workspace_{candidate.workspace_id}"
+        ).resolve()
+
+        def get_safe_resume_path(resume_path):
+            if not resume_path:
+                return None
+
+            resume_file = (UPLOAD_DIR / resume_path).resolve()
+
+            try:
+                resume_file.relative_to(workspace_dir)
+            except ValueError:
+                return None
+
+            return resume_file if resume_file.is_file() else None
+
+        candidate_resume = get_safe_resume_path(candidate.resume_path)
+        existing_resume = get_safe_resume_path(existing_candidate.resume_path)
 
     if candidate_resume and existing_resume:
         candidate_hash = calculate_resume_hash(candidate_resume)
@@ -1027,4 +1041,3 @@ def update_application_status(
         "previous_status": old_status,
         "status": application.status
     }
-
