@@ -21,7 +21,7 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 SKILL_DICTIONARY = [
     "Python", "Java", "JavaScript", "C++", "C#", "C",
     "SQL", "PHP", "HTML", "CSS", "React", "Node.js",
-    "Django", "FastAPI", "Flask", "REST API",
+    "Django", "FastAPI", "Flask", "REST API", "Spring Boot",
     "MySQL", "PostgreSQL", "MongoDB", "SQLite",
     "Machine Learning", "Deep Learning", "TensorFlow",
     "OpenCV", "NumPy", "Pandas", "Scikit-learn",
@@ -31,7 +31,8 @@ SKILL_DICTIONARY = [
     "Employee Relations", "Performance Management",
     "MicroStation", "GeoPak", "ArcView",
     "Microsoft Access", "AutoCAD", "GPS",
-    "Social Work", "Psychotherapy", "Crisis Intervention"
+    "Social Work", "Psychotherapy", "Crisis Intervention","Power BI", "Data Analysis", "Data Visualization",
+    "Reporting", "NLP", "Statistics",
 ]
 
 
@@ -159,16 +160,57 @@ def _clean_resume_text(text):
     return text
 
 
+
 def extract_skills_with_dictionary(text):
-    """Fallback extractor with evidence and context validation."""
+    """Extract skills and prefer evidence from practical work."""
 
     if not isinstance(text, str) or not text.strip():
         return []
 
     text = _clean_resume_text(text)
 
-    extracted_skills = []
-    seen_skills = set()
+    best_evidence = {}
+
+    action_patterns = [
+        r"\bdeveloped\b", r"\bimplemented\b", r"\bbuilt\b",
+        r"\bdesigned\b", r"\bcreated\b", r"\bused\b",
+        r"\bworked with\b", r"\bexperience with\b",
+        r"\bmanaged\b", r"\banalyzed\b", r"\bdeployed\b",
+        r"\btrained\b", r"\bengineered\b", r"\bmaintained\b",
+        r"\bintegrated\b", r"\bautomated\b"
+    ]
+
+    practical_context_patterns = [
+        r"\bwork experience\b", r"\bemployment\b",
+        r"\bprofessional experience\b", r"\bproject\b",
+        r"\bresponsibilities\b", r"\bachievements\b"
+    ]
+
+    weak_context_patterns = [
+        r"^\s*(technical\s+)?skills?\s*[:\-]",
+        r"^\s*(programming languages|tools|technologies)\s*[:\-]",
+        r"^\s*(proficient in|familiar with|knowledge of)\b"
+    ]
+
+    def evidence_score(evidence):
+        score = 0
+
+        for pattern in action_patterns:
+            if re.search(pattern, evidence, re.IGNORECASE):
+                score += 3
+
+        for pattern in practical_context_patterns:
+            if re.search(pattern, evidence, re.IGNORECASE):
+                score += 2
+
+        for pattern in weak_context_patterns:
+            if re.search(pattern, evidence, re.IGNORECASE):
+                score -= 3
+
+        if len(evidence.split()) <= 5:
+            score -= 1
+
+        return score
 
     for skill in sorted(SKILL_DICTIONARY, key=len, reverse=True):
 
@@ -177,7 +219,6 @@ def extract_skills_with_dictionary(text):
                 r"(?<![A-Za-z0-9+#/])C(?![A-Za-z0-9+#/])",
                 re.IGNORECASE
             )
-
         elif skill in {"C++", "C#"}:
             pattern = re.compile(
                 r"(?<![A-Za-z0-9+#])"
@@ -185,7 +226,6 @@ def extract_skills_with_dictionary(text):
                 + r"(?![A-Za-z0-9+#])",
                 re.IGNORECASE
             )
-
         else:
             pattern = re.compile(
                 r"(?<![A-Za-z0-9])"
@@ -195,7 +235,6 @@ def extract_skills_with_dictionary(text):
             )
 
         for match in pattern.finditer(text):
-
             start = text.rfind("\n", 0, match.start()) + 1
             end = text.find("\n", match.end())
 
@@ -208,19 +247,27 @@ def extract_skills_with_dictionary(text):
                 continue
 
             key = skill.casefold()
+            score = evidence_score(evidence)
 
-            if key in seen_skills:
-                break
+            if (
+                key not in best_evidence
+                or score > best_evidence[key]["score"]
+            ):
+                best_evidence[key] = {
+                    "skill": skill,
+                    "evidence": evidence,
+                    "confidence": "explicit_match",
+                    "score": score
+                }
 
-            seen_skills.add(key)
+    extracted_skills = []
 
-            extracted_skills.append({
-                "skill": skill,
-                "evidence": evidence,
-                "confidence": "explicit_match"
-            })
-
-            break
+    for item in best_evidence.values():
+        extracted_skills.append({
+            "skill": item["skill"],
+            "evidence": item["evidence"],
+            "confidence": item["confidence"]
+        })
 
     extracted_skills.sort(
         key=lambda item: item["skill"].lower()

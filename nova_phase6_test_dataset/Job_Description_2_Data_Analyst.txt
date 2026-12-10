@@ -1,0 +1,11 @@
+JOB DESCRIPTION 2: DATA ANALYST
+
+Role: Data Analyst
+Required skills: SQL, Excel, Power BI, Data Analysis
+Preferred skills: Python, Pandas, Data Visualization
+Experience: 0-4 years
+Responsibilities:
+- Clean and analyze structured datasets.
+- Prepare reports and dashboards.
+- Write SQL queries.
+- Communicate findings to business teams.

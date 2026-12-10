@@ -1,0 +1,11 @@
+JOB DESCRIPTION 1: PYTHON DEVELOPER
+
+Role: Python Developer
+Required skills: Python, SQL, FastAPI, REST API, PostgreSQL
+Preferred skills: Git, Docker
+Experience: 1-4 years
+Responsibilities:
+- Develop and maintain Python backend services.
+- Build and test REST APIs.
+- Work with relational databases and SQL.
+- Collaborate using version control.

@@ -69,23 +69,30 @@ def extract_email(text):
     return match.group(0) if match else None
 
 
+
 def extract_phone(text):
+    if not text:
+        return None
+
     patterns = [
+        # Indian mobile numbers: +91-90000-10001, +91 9000010001
+        r"(?<!\d)(?:\+91|91)[-.\s]?[6-9]\d{4}[-.\s]?\d{5}(?!\d)",
+        r"(?<!\d)[6-9]\d{4}[-.\s]?\d{5}(?!\d)",
+
+        # International numbers
         r"(?<!\d)\+\d{1,3}[-.\s]?\d{2,4}[-.\s]?\d{3,4}[-.\s]?\d{3,4}(?!\d)",
+
+        # Other common formats
         r"(?<!\d)\d{3}[-.\s]\d{3}[-.\s]\d{4}(?!\d)",
         r"(?<!\d)\d{10}(?!\d)"
     ]
 
     for pattern in patterns:
         match = re.search(pattern, text)
-
         if match:
             return match.group(0).strip()
 
     return None
-
-
-
 
 
 def extract_name_candidates(text):
@@ -314,8 +321,14 @@ def extract_total_experience(text):
 
     date_range = re.compile(
         r"([A-Za-z]{3,9})\s+(\d{4})\s*"
-        r"[-–—]\s*"
+        r"[-\u2010-\u2015\u2212]\s*"
         r"([A-Za-z]{3,9})\s+(\d{4})",
+        re.IGNORECASE,
+    )
+
+    project_context = re.compile(
+        r"\b(?:academic|personal|course|capstone|final[- ]year)?"
+        r"\s*projects?\b",
         re.IGNORECASE,
     )
 
@@ -338,6 +351,19 @@ def extract_total_experience(text):
             continue
 
         for match in date_range.finditer(line):
+            # Check the entry text immediately before this date.
+            prefix = line[:match.start()]
+            boundary = max(
+                prefix.rfind("."),
+                prefix.rfind(";"),
+                prefix.rfind("|"),
+            )
+            entry_context = prefix[boundary + 1:].strip()
+
+            # Do not count academic or personal project periods.
+            if project_context.search(entry_context):
+                continue
+
             start_month, start_year, end_month, end_year = match.groups()
 
             start_month = months.get(start_month.lower())
@@ -379,7 +405,6 @@ def extract_total_experience(text):
         return float(explicit.group(1))
 
     return None
-
 def extract_candidate_information(text):
     doc = nlp(text)
 
